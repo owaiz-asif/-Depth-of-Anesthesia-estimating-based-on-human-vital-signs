@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - Prediction Records</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+    <style>
+        .status-indicator {
+            margin-bottom: 20px;
+        }
+        .alert {
+            padding: 15px;
+            margin-bottom: 20px;
+            border: 1px solid transparent;
+            border-radius: 4px;
+        }
+        .alert-success {
+            color: #155724;
+            background-color: #d4edda;
+            border-color: #c3e6cb;
+        }
+        .alert-warning {
+            color: #856404;
+            background-color: #fff3cd;
+            border-color: #ffeeba;
+        }
+        .alert-danger {
+            color: #721c24;
+            background-color: #f8d7da;
+            border-color: #f5c6cb;
+        }
+        .badge {
+            display: inline-block;
+            padding: .25em .4em;
+            font-size: 75%;
+            font-weight: 700;
+            line-height: 1;
+            text-align: center;
+            white-space: nowrap;
+            vertical-align: baseline;
+            border-radius: .25rem;
+        }
+        .badge-primary {
+            color: #fff;
+            background-color: #007bff;
+        }
+        .badge-info {
+            color: #fff;
+            background-color: #17a2b8;
+        }
+        .table-responsive {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        tr:hover {
+            background-color: #f5f5f5;
+        }
+        .refresh-btn {
+            margin-bottom: 15px;
+        }
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+    <div class="container dashboard-container">
+        <h2>Prediction Dashboard</h2>
+        
+        <!-- IoT Status Indicator -->
+        <div id="iot-status" class="status-indicator">
+            <p>Checking IoT device status...</p>
+        </div>
+        
+        <div class="refresh-btn">
+            <button onclick="refreshDashboard()">🔄 Refresh Dashboard</button>
+        </div>
+
+        {% if not dashboard_data or dashboard_data|length == 0 %}
+            <div class="no-data">
+                <h3>No Data Available</h3>
+                <p>No predictions or vitals recorded yet. Please <a href="{{ url_for('vitals_input') }}">enter patient vitals</a> to see data here.</p>
+            </div>
+        {% else %}
+            <div class="alert alert-info">
+                Showing {{ dashboard_data|length }} most recent entries
+            </div>
+            
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Source</th>
+                            <th>Patient ID</th>
+                            <th>Patient Name</th>
+                            <th>Age</th>
+                            <th>Gender</th>
+                            <th>BP</th>
+                            <th>HR</th>
+                            <th>SpO2</th>
+                            <th>Temp</th>
+                            <th>EEG</th>
+                            <th>ECG</th>
+                            <th>Kidney</th>
+                            <th>Liver</th>
+                            <th>Diabetes</th>
+                            <th>Anesthesia</th>
+                            <th>Dosage (mg)</th>
+                            <th>Category</th>
+                            <th>Timestamp</th>
+                            <th>Top Factors</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for entry in dashboard_data %}
+                        <tr>
+                            <td>
+                                {% if entry.prediction %}
+                                    <span class="badge badge-primary">Prediction</span>
+                                {% else %}
+                                    <span class="badge badge-info">IoT Data</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ entry.patient.id if entry.patient else 'N/A' }}</td>
+                            <td>{{ entry.patient.name if entry.patient else 'N/A' }}</td>
+                            <td>{{ entry.patient.age if entry.patient else 'N/A' }}</td>
+                            <td>{{ entry.patient.gender if entry.patient else 'N/A' }}</td>
+                            <td>
+                                {% if entry.vitals %}
+                                    {{ "%.0f"|format(entry.vitals.bp_systolic) }}/{{ "%.0f"|format(entry.vitals.bp_diastolic) }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>{{ "%.0f"|format(entry.vitals.heart_rate) if entry.vitals else 'N/A' }}</td>
+                            <td>{{ "%.1f"|format(entry.vitals.spo2) if entry.vitals else 'N/A' }}</td>
+                            <td>{{ "%.1f"|format(entry.vitals.temperature) if entry.vitals else 'N/A' }}</td>
+                            <td>{{ "%.1f"|format(entry.vitals.eeg) if entry.vitals else 'N/A' }}</td>
+                            <td>{{ "%.2f"|format(entry.vitals.ecg) if entry.vitals else 'N/A' }}</td>
+                            <td>
+                                {% if entry.history %}
+                                    {{ '✓' if entry.history.kidney_disease == 1 else '✗' }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.history %}
+                                    {{ '✓' if entry.history.liver_disease == 1 else '✗' }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.history %}
+                                    {{ '✓' if entry.history.diabetes == 1 else '✗' }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.prediction %}
+                                    {{ entry.prediction.anesthesia_type_selected|capitalize }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.prediction %}
+                                    {{ "%.2f"|format(entry.prediction.prediction_result) }}
+                                {% else %}
+                                    <em>Pending</em>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.prediction %}
+                                    {{ entry.prediction.dosage_category }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.prediction %}
+                                    {{ entry.prediction.prediction_time.strftime('%Y-%m-%d %H:%M:%S') }}
+                                {% elif entry.vitals %}
+                                    {{ entry.vitals.recorded_at.strftime('%Y-%m-%d %H:%M:%S') }}
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if entry.xai and entry.xai.top_features %}
+                                    {{ entry.xai.top_features[:3]|join(', ') }}
+                                {% else %}
+                                    No XAI
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        <p class="navigation-links">
+            <a href="{{ url_for('vitals_input') }}">➕ Enter New Vitals</a> |
+            <a href="{{ url_for('predictions') }}">📊 View All Predictions</a> |
+            <a href="{{ url_for('blockchain_viewer') }}">🔗 View Blockchain</a> |
+            <a href="{{ url_for('user_dashboard') }}">🏠 User Dashboard</a>
+        </p>
+    </div>
+
+    <script>
+        console.log("=== DASHBOARD LOADED ===");
+        console.log("Total entries:", {{ dashboard_data|length if dashboard_data else 0 }});
+        
+        async function checkIoTStatus() {
+            try {
+                const response = await fetch('/api/iot_status');
+                const data = await response.json();
+                
+                const statusElement = document.getElementById('iot-status');
+                if (data.status === 'connected') {
+                    statusElement.innerHTML = `
+                        <div class="alert alert-success">
+                            <strong>✓ IoT Status:</strong> Connected - Last data: ${new Date(data.statistics.last_data_received).toLocaleString()}
+                        </div>
+                    `;
+                } else {
+                    statusElement.innerHTML = `
+                        <div class="alert alert-warning">
+                            <strong>⚠ IoT Status:</strong> Disconnected - No recent data
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error checking IoT status:', error);
+                document.getElementById('iot-status').innerHTML = `
+                    <div class="alert alert-danger">
+                        <strong>✗ IoT Status:</strong> Error checking status
+                    </div>
+                `;
+            }
+        }
+
+        function refreshDashboard() {
+            location.reload();
+        }
+
+        // Check status every 30 seconds
+        setInterval(checkIoTStatus, 30000);
+        checkIoTStatus(); // Initial check
+    </script>
+</body>
+</html>
